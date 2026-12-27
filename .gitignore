@@ -1,0 +1,26 @@
+/target
+
+# Disc images and dumps (copyrighted game data)
+*.bin
+*.cue
+*.iso
+*.img
+*.chd
+*.ecm
+*.pbp
+*.zip
+SLUS_*
+*.ARC
+*.STR
+
+# Converted game data
+/assets_t1
+/out
+
+# The viewer's links to the converted files (docs/converter.md, Viewer)
+viewer/models
+viewer/stages
+viewer/media
+
+.DS_Store
+.claude/worktrees/

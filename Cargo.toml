@@ -1,0 +1,36 @@
+[package]
+name = "ok_tekken1_converter"
+version = "0.1.0"
+edition = "2024"
+description = "Converts your own Tekken disc image (PlayStation, USA, SLUS-00006) into glTF fighters and arenas, FLAC, AVI and PNG for OpenKumite, with a browser viewer"
+license = "MIT"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+# the developer tool: the whole conversion, or its parts one at a time (docs/converter.md)
+name = "t1_convert"
+path = "src/main.rs"
+
+[dependencies]
+ok_converter_common = { git = "https://github.com/openkumite/ok_converter_common", branch = "main", features = ["disc"] }
+anyhow = "1"
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+png = "0.18"
+# pinned: an update could change the output bits
+libm = "=0.2.16"
+
+[dev-dependencies]
+cargo-husky = { version = "1.5.0", default-features = false, features = ["user-hooks"] }
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+
+[profile.release]
+debug = 1
+
+[profile.dev]
+opt-level = 2

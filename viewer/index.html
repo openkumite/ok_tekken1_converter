@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenKumite: Tekken 1 data viewer</title>
+<style>
+:root{--bg:#0f1115;--panel:#181b22;--line:#2a2f3a;--text:#e6e8ee;--muted:#8b93a7;--accent:#3ca0ff;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:grid;grid-template:auto 1fr/minmax(0,1fr);background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:4px 22px;padding:10px 18px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:15px;letter-spacing:.02em}h1 span{color:var(--accent)}
+nav{display:flex;flex-wrap:wrap;gap:2px}
+button,select,input{font:inherit;color:inherit}
+nav button{background:none;border:0;padding:8px 12px;color:var(--muted);cursor:pointer}
+nav button[aria-current=true]{color:var(--bg);background:var(--accent);font-weight:700}
+nav button:hover:not([aria-current=true]){color:var(--text)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{min-height:0;overflow:auto}
+[hidden]{display:none!important}
+#stage{height:100%;display:grid;grid-template-columns:236px minmax(0,1fr) 270px}
+#stage.noclips{grid-template-columns:236px minmax(0,1fr)}
+.side{background:var(--panel);overflow:auto;min-height:0;padding:10px}
+#picks{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
+#picks button{background:var(--bg);border:2px solid var(--line);padding:0 0 5px;cursor:pointer;font-size:13px;text-align:center}
+#picks button:hover{border-color:var(--muted)}
+#picks button[aria-current=true]{border-color:var(--accent)}
+#picks img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;image-rendering:pixelated;margin-bottom:4px;background:#000}
+#picks.wide{grid-template-columns:1fr}
+#picks small{display:block;color:var(--muted)}
+#view{position:relative;min-width:0;min-height:0;display:grid;grid-template-rows:1fr auto}
+#canvas{position:relative;min-height:0;overflow:hidden;background:#0f1115}
+#canvas canvas{position:absolute;inset:0;display:block}
+#info{position:absolute;left:14px;top:10px;margin:0;text-shadow:0 1px 3px #000;pointer-events:none}
+#info b{display:block;font-size:22px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:9px 14px;background:var(--panel);border-top:1px solid var(--line)}
+.bar button,.bar select,a.dl{background:var(--bg);border:1px solid var(--line);padding:5px 11px;cursor:pointer;color:var(--text);text-decoration:none}
+.bar button:hover,a.dl:hover{border-color:var(--accent)}
+#play{min-width:70px}#scrub{flex:1;min-width:110px;accent-color:var(--accent)}
+#frame{font-variant-numeric:tabular-nums;color:var(--muted);min-width:74px}
+#clips input{width:100%;background:var(--bg);border:1px solid var(--line);padding:6px 9px;margin-bottom:8px}
+#clips{display:flex;flex-direction:column}
+#cliplist{overflow:auto;min-height:0}
+#cliplist button{display:flex;justify-content:space-between;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:5px 8px;cursor:pointer;text-align:left}
+#cliplist button:hover{background:var(--bg)}
+#cliplist button[aria-current=true]{background:var(--accent);color:var(--bg)}
+#cliplist span{opacity:.65;font-variant-numeric:tabular-nums}
+#sheet{padding:18px;max-width:1500px;margin:auto}
+h2{font-size:18px;margin:22px 0 10px}h2:first-child{margin-top:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.grid.big{grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr))}
+figure{margin:0;background:var(--panel);padding:10px}
+figure img,figure canvas{display:block;width:100%;height:130px;object-fit:contain;image-rendering:pixelated;background:repeating-conic-gradient(#20242d 0 25%,#1b1e26 0 50%) 0/16px 16px}
+figure canvas{background:#000}
+figure canvas.movie{height:auto;aspect-ratio:4/3}
+.movie-bar{display:flex;gap:10px;align-items:center;margin-top:8px}.movie-bar input{flex:1;min-width:0;accent-color:var(--accent)}
+.movie-bar button{background:var(--bg);border:1px solid var(--line);padding:5px 11px;min-width:66px;cursor:pointer}
+#missing{padding:40px;max-width:640px;margin:auto;color:var(--muted)}#missing code{color:var(--text)}
+figcaption{font-size:13px;margin-top:7px;display:flex;justify-content:space-between;gap:8px}
+figcaption a{color:var(--muted)}
+.row{display:grid;grid-template-columns:minmax(0,270px) minmax(0,1fr);gap:12px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}
+.row audio{width:100%;height:34px}
+.pads{display:flex;flex-wrap:wrap;gap:6px}
+.pads button{background:var(--panel);border:1px solid var(--line);padding:8px 13px;cursor:pointer;font-variant-numeric:tabular-nums}
+.pads button:hover{border-color:var(--accent)}.pads button.on{background:var(--accent);color:var(--bg)}
+.pads b{flex:0 0 190px;align-self:center}
+@media(max-width:900px){#stage,#stage.noclips{height:auto;grid-template-columns:minmax(0,1fr)}#view{order:-1;height:66dvh}#picks,#picks.wide{grid-template-columns:repeat(auto-fill,minmax(92px,1fr))}#cliplist{max-height:50dvh}.pads b{flex-basis:100%}.row{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header><h1>OPENKUMITE · TEKKEN <span>1</span> viewer</h1><nav id="tabs" aria-label="Sections"></nav></header>
+<main>
+<div id="stage" hidden>
+  <div class="side" id="picks"></div>
+  <div id="view">
+    <div id="canvas"><p id="info" aria-live="polite"></p></div>
+    <div class="bar">
+      <span id="anim" style="display:contents">
+        <button id="play">Pause</button><input id="scrub" type="range" min="0" step="1" aria-label="Frame"><span id="frame"></span>
+        <select id="speed" aria-label="Speed"><option value="1">Full speed</option><option value=".5">Half</option><option value=".2">Slow</option></select>
+        <label><input type="checkbox" id="travel" checked> Travel</label>
+        <select id="arena" aria-label="Arena"><option value="">No arena</option></select>
+      </span>
+      <label><input type="checkbox" id="wire"> Wireframe</label>
+      <button id="reset">Reset view</button><a class="dl" id="dl" download>Download GLB</a>
+    </div>
+  </div>
+  <div class="side" id="clips"><input id="filter" type="search" placeholder="Filter moves, e.g. leg" aria-label="Filter moves"><div id="cliplist"></div></div>
+</div>
+<div id="sheet" hidden></div>
+</main>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
+import {OrbitControls} from './vendor/controls/OrbitControls.js';
+
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+// The converter's three indexes (docs/converter.md, Viewer) as the sections' lists.
+const index = async dir => { const r = await fetch(dir + '/index.json', {cache: 'no-store'}).catch(() => null); return r?.ok ? r.json() : null; };
+const [characters, stages, media] = await Promise.all(['models', 'stages', 'media'].map(index));
+if (!characters && !stages && !media) {
+  document.querySelector('main').innerHTML = '<p id="missing">No converted files found. Run <code>t1_convert "Tekken (USA).cue"</code>, link its folders beside this page (docs/converter.md, Viewer), and serve this folder with <code>serve 8768 viewer</code> (ok_converter_common).</p>';
+  throw new Error('no converted files');
+}
+const pictures = media?.pictures ?? [], pad = n => String(n).padStart(2, '0');
+const images = name => (pictures.find(s => s.name === name)?.images ?? []).map(i => ({...i, file: 'media/pictures/' + i.file}));
+const flats = images('Arenas');
+const data = {
+  fighters: (characters ?? []).map(c => ({...c, file: 'models/' + c.file, name: c.name.split(' (')[0], costume: c.name.match(/costume \d/)?.[0] ?? '', portrait: `media/pictures/select/${pad(c.id === 34 ? 17 : c.id % 17)}.png`})),
+  arenas: (stages ?? []).map(a => ({...a, file: 'stages/' + a.file, panorama: `media/pictures/stages/stage_${pad(a.id)}.png`})),
+  models: (media?.models ?? []).map(m => ({...m, file: 'media/models/' + m.file})),
+  vfx: images('Hit effects').map(v => ({...v, w: v.w / v.frames})),
+  textures: pictures.filter(s => s.name.startsWith('TIZ/')).flatMap(s => images(s.name)),
+  music: (media?.music ?? []).map(m => ({...m, file: 'media/music/' + m.file})),
+  sfx: (media?.sfx ?? []).map(b => ({name: b.name, files: b.samples.map(x => 'media/sfx/' + x.file)})),
+  movies: (media?.video ?? []).map(v => ({...v, file: 'media/video/' + v.file, sound: v.audio_file && 'media/video/' + v.audio_file})),
+};
+const key = f => f.split('/').pop().replace(/\.\w+$/, '');
+const SECTIONS = {fighters: 'Fighters', arenas: 'Arenas', models: 'Models', vfx: 'VFX', textures: 'Textures', music: 'Music', sfx: 'SFX', movies: 'Movies'};
+for (const id of Object.keys(SECTIONS)) if (!data[id].length) delete SECTIONS[id];
+for (const [id, name] of Object.entries(SECTIONS)) $('tabs').append(el('button', {textContent: name, onclick: () => location.hash = id}));
+for (const a of data.arenas) $('arena').append(el('option', {value: a.file, textContent: a.name}));
+
+// 3D viewer
+const renderer = new THREE.WebGLRenderer({antialias: true});
+$('canvas').prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0f1115);
+const camera = new THREE.PerspectiveCamera(38, 1, .05, 400);
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.enableDamping = true;
+const grid = new THREE.GridHelper(10, 20, 0x444a58, 0x252a35);
+scene.add(grid);
+const loader = new GLTFLoader();
+let model, backdrop, mixer, action, item, paused = false, ticket = 0;
+
+const drop = o => { if (!o) return; scene.remove(o); o.traverse(m => { m.geometry?.dispose(); m.material?.map?.dispose(); m.material?.dispose(); m.skeleton?.dispose(); }); };
+const wire = () => model?.traverse(m => { if (m.material) m.material.wireframe = $('wire').checked; });
+function resetView() {
+  const arena = item && data.arenas.includes(item), letters = item && data.models.includes(item);
+  camera.position.set(...(arena ? [0, 1.6, 7] : letters ? [0, .9, 5.5] : [1.6, 1.4, 4.4]));
+  orbit.target.set(0, arena ? 1.3 : .9, 0);
+  orbit.maxDistance = 50;
+  orbit.update();
+}
+async function setArena(file) {
+  drop(backdrop); backdrop = null;
+  grid.visible = !file && !data.arenas.includes(item);
+  if (!file) return;
+  const mine = ticket, g = await loader.loadAsync(file);
+  if (mine !== ticket || $('arena').value !== file) return drop(g.scene);
+  scene.add(backdrop = g.scene);
+}
+async function show(section, it) {
+  const mine = ++ticket;
+  item = it;
+  $('info').textContent = 'Loading ' + it.name;
+  const g = await loader.loadAsync(it.file);
+  if (mine !== ticket) return drop(g.scene);
+  drop(model);
+  mixer = action = null;
+  scene.add(model = g.scene);
+  // Skinned bounds follow the bind pose only, so culling would hide travelling fighters.
+  model.traverse(m => m.frustumCulled = false);
+  wire(); resetView();
+  $('info').replaceChildren(el('b', {textContent: it.name}), [it.costume, it.triangles && it.triangles + ' triangles', it.joints && it.joints + ' joints', it.motions && it.motions + ' motions', it.sprites && it.layers + ' parallax layers, ' + it.sprites + ' sprites'].filter(Boolean).join(', '));
+  $('dl').href = it.file;
+  if (section === 'fighters') { mixer = new THREE.AnimationMixer(model); clips(g.animations); setArena($('arena').value); }
+  else setArena('');
+}
+const frames = clip => Math.round(clip.duration * 60) + 1;
+function clips(anims) {
+  $('filter').value = '';
+  $('cliplist').replaceChildren(...anims.map((c, i) => el('button', {onclick: () => play(i)}, c.name, el('span', {textContent: frames(c) + 'f'}))));
+  function play(i) {
+    mixer.stopAllAction();
+    action = mixer.clipAction(anims[i]); action.play();
+    $('scrub').max = frames(anims[i]) - 1;
+    [...$('cliplist').children].forEach((b, k) => b.setAttribute('aria-current', k === i));
+  }
+  play(0);
+}
+$('filter').oninput = e => { for (const b of $('cliplist').children) b.hidden = !b.textContent.includes(e.target.value.toLowerCase().trim()); };
+$('play').onclick = () => { paused = !paused; $('play').textContent = paused ? 'Play' : 'Pause'; };
+$('scrub').oninput = e => { if (!paused) $('play').click(); action.time = e.target.value / 60; };
+$('wire').onchange = wire; $('reset').onclick = resetView; $('arena').onchange = e => setArena(e.target.value);
+
+// VFX sheets are animated on small canvases at the game's rate
+let sparks = [];
+const clock = new THREE.Timer();
+renderer.setAnimationLoop(t => {
+  clock.update(t);
+  for (const s of sparks) if (s.img.complete) {
+    const f = Math.floor(t * 60 / 1000 / 2) % (s.frames + 12);
+    s.ctx.clearRect(0, 0, s.w, s.h);
+    if (f < s.frames) s.ctx.drawImage(s.img, f * s.w, 0, s.w, s.h, 0, 0, s.w, s.h);
+  }
+  movie?.tick();
+  if ($('stage').hidden) return;
+  const w = $('canvas').clientWidth, h = $('canvas').clientHeight, size = renderer.getSize(new THREE.Vector2());
+  if (size.x !== w || size.y !== h) { renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  if (mixer && action) {
+    mixer.update(paused ? 0 : clock.getDelta() * $('speed').value);
+    const f = Math.round(action.time * 60);
+    $('frame').textContent = f + ' / ' + $('scrub').max;
+    if (!paused) $('scrub').value = f;
+    const root = model.getObjectByName('root'), arm = root.parent;
+    arm.position.set($('travel').checked ? 0 : -root.position.x, 0, $('travel').checked ? 0 : -root.position.z);
+  }
+  orbit.update();
+  if (camera.position.y < .1) camera.position.y = .1;
+  renderer.render(scene, camera);
+});
+
+// Flat sections
+const link = f => el('a', {href: f, download: '', textContent: 'Save'});
+const player = new Audio();
+player.onended = player.onpause = () => document.querySelector('.pads .on')?.classList.remove('on');
+const pads = (name, files) => el('div', {className: 'pads', style: 'margin-bottom:12px'}, el('b', {textContent: name}), ...files.map((f, i) => el('button', {textContent: i + 1, title: f, onclick: e => {
+  document.querySelector('.pads .on')?.classList.remove('on');
+  player.src = f; player.play(); e.target.classList.add('on');
+}})));
+const pages = {
+  vfx: () => [el('h2', {textContent: 'Hit effects, shown at half speed'}), el('div', {className: 'grid'}, ...data.vfx.map(v => {
+    const c = el('canvas', {width: v.w, height: v.h});
+    sparks.push({...v, img: Object.assign(new Image(), {src: v.file}), ctx: c.getContext('2d')});
+    return el('figure', {}, c, el('figcaption', {}, `${v.name}, ${v.frames}f`, link(v.file)));
+  }))],
+  textures: () => {
+    const fig = (name, f) => el('figure', {}, el('img', {src: f, alt: name, loading: 'lazy'}), el('figcaption', {}, name, link(f)));
+    return [el('h2', {textContent: 'Arena panoramas and floors'}), el('div', {className: 'grid big'}, ...flats.map(i => fig(i.name, i.file))),
+      el('h2', {textContent: 'Interface art'}), el('div', {className: 'grid'}, ...data.textures.map(t => fig(`${t.name}, ${t.w}×${t.h}`, t.file)))];
+  },
+  music: () => data.music.map(m => el('div', {className: 'row'}, m.name, el('audio', {controls: true, preload: 'none', src: m.file, onplay: e => document.querySelectorAll('audio').forEach(a => a !== e.target && a.pause())}))),
+  sfx: () => data.sfx.map(b => pads(b.name, b.files)),
+  movies: () => [el('div', {className: 'grid big'}, ...data.movies.map(movieFigure))],
+};
+
+// A movie: the pictures of its Motion-JPEG AVI (the '##dc' chunks) by the clock of its sound, or its own once that has
+// ended (the sound is shorter than the pictures; one movie has none).
+let movie = null;
+function aviFrames(b) {
+  const d = new DataView(b), f = [], id = i => String.fromCharCode(...new Uint8Array(b, i, 4));
+  for (let i = 12; i + 8 <= b.byteLength;) {
+    if (id(i) === 'LIST') { i += 12; continue; }
+    const n = d.getUint32(i + 4, true);
+    if (id(i).endsWith('dc') && i + 8 + n <= b.byteLength) f.push(new Blob([new Uint8Array(b, i + 8, n)], {type: 'image/jpeg'}));
+    i += 8 + n + (n & 1);
+  }
+  return f;
+}
+function movieFigure(m) {
+  const canvas = el('canvas', {className: 'movie', width: 320, height: 240}), ctx = canvas.getContext('2d');
+  const button = el('button', {textContent: 'Play'}), seek = el('input', {type: 'range', min: 0, max: m.frames - 1, value: 0});
+  seek.setAttribute('aria-label', `Frame of ${m.name}`);
+  const sound = m.sound && new Audio();
+  if (sound) { sound.preload = 'none'; sound.src = m.sound; }
+  let list = null, loading = null, time = 0, last = 0, shown = -1, running = false;
+  const draw = async k => { if (k === shown || !list?.[k]) return; shown = k; const i = await createImageBitmap(list[k]); if (k === shown) ctx.drawImage(i, 0, 0); };
+  const load = () => loading ??= fetch(m.file).then(r => r.arrayBuffer()).then(b => { list = aviFrames(b); });
+  // the first picture is in the file's first part
+  fetch(m.file, {headers: {Range: 'bytes=0-131071'}}).then(r => r.arrayBuffer()).then(b => { if (!list) { list = aviFrames(b).slice(0, 1); draw(0); } }).catch(() => {});
+  const audible = () => sound && !(time >= sound.duration);
+  const self = {
+    tick() {
+      if (!running) return;
+      const now = performance.now();
+      time = audible() && !sound.paused ? sound.currentTime : time + (now - last) / 1000;
+      last = now;
+      const k = Math.floor(time * m.fps);
+      if (k >= m.frames) { self.stop(); time = 0; return; }
+      seek.value = k; draw(k);
+    },
+    stop() { if (movie === self) movie = null; running = false; sound?.pause(); button.textContent = 'Play'; },
+  };
+  const start = async () => {
+    movie?.stop(); movie = self; button.textContent = 'Pause';
+    await load();
+    if (movie !== self) return;
+    if (audible()) { sound.currentTime = time; await sound.play().catch(() => {}); }
+    last = performance.now(); running = movie === self;
+  };
+  button.onclick = () => movie === self ? self.stop() : start();
+  seek.oninput = async () => { self.stop(); time = seek.value / m.fps; await load(); draw(+seek.value); };
+  const saves = el('span', {}, link(m.file), ...(m.sound ? [' ', Object.assign(link(m.sound), {textContent: 'Save sound'})] : []));
+  return el('figure', {}, canvas, el('div', {className: 'movie-bar'}, button, seek), el('figcaption', {}, `${m.name}, ${m.frames} frames at ${m.fps} fps`, saves));
+}
+
+let section = '';
+function route() {
+  let [s, id] = location.hash.slice(1).split('/');
+  if (!SECTIONS[s]) s = Object.keys(SECTIONS)[0];
+  [...$('tabs').children].forEach((b, i) => b.setAttribute('aria-current', Object.keys(SECTIONS)[i] === s));
+  const flat = pages[s];
+  movie?.stop();
+  $('stage').hidden = !!flat; $('sheet').hidden = !flat;
+  if (flat) {
+    ticket++; sparks = []; player.pause();
+    $('sheet').replaceChildren(...flat());
+    document.querySelector('main').scrollTop = 0;
+  } else {
+    player.pause(); sparks = []; $('sheet').replaceChildren();
+    const list = data[s], it = list.find(i => key(i.file) === id) ?? list[0];
+    if (s !== section) {
+      $('picks').className = 'side' + (s === 'fighters' ? '' : ' wide');
+      $('picks').replaceChildren(...list.map(i => el('button', {onclick: () => location.hash = s + '/' + key(i.file)}, ...(i.portrait || i.panorama ? [el('img', {src: i.portrait ?? i.panorama, alt: ''})] : []), i.name, ...(i.costume ? [el('small', {textContent: i.costume})] : []))));
+      $('stage').classList.toggle('noclips', s !== 'fighters');
+      $('clips').hidden = $('anim').hidden = s !== 'fighters';
+    }
+    list.forEach((i, k) => $('picks').children[k].setAttribute('aria-current', i === it));
+    show(s, it);
+  }
+  section = s;
+}
+addEventListener('hashchange', route);
+route();
+</script>
+</html>
